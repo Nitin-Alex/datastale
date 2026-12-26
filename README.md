@@ -7,12 +7,25 @@ dataset names and versions. It looks each dataset up in NASA's public catalog
 and tells you whether a newer version exists, whether yours is still offered,
 and what NASA says changed.
 
-**This is an early draft.**
+> **Early version, feedback wanted.** It has been tested on published NASA file
+> names, but not yet by researchers on their own data. If it gets something
+> wrong, misses your files, or isn't useful to you, please
+> [open an issue](https://github.com/Nitin-Alex/datastale/issues). Check any
+> report before you paste it, because it can include your own file names.
 
 ## Use it
 
 You need Python 3.9 or later. There is nothing else to install, and you don't
 need a NASA account.
+
+[Download the ZIP file](https://github.com/Nitin-Alex/datastale/archive/refs/heads/main.zip)
+and unpack it, or run:
+
+```
+git clone https://github.com/Nitin-Alex/datastale.git
+```
+
+Then run the commands below from inside that folder.
 
 ### Check a folder
 
@@ -90,7 +103,7 @@ that NASA keeps side by side. Read NASA's description before you switch.
 - NASA data only, and only what is in its Common Metadata Repository.
 - It compares version numbers. It cannot see files that were replaced without a
   new version number.
-- Some old versions have left the catalog completely. datastale knows a few of
+- Some old versions have left the catalog completely. datastale knows some of
   them from NASA's own pages (`RETIRED` in `datastale.py`). For the rest it says
   "could not tell" and lists the versions on offer.
 - Near-real-time versions are compared only with each other.

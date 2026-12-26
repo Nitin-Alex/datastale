@@ -15,7 +15,7 @@ and what NASA says changed.
 
 ## Use it
 
-You need Python 3.9 or later. There is nothing else to install, and you don't
+You need Python 3.11 or later. There is nothing else to install, and you don't
 need a NASA account.
 
 [Download the ZIP file](https://github.com/Nitin-Alex/datastale/archive/refs/heads/main.zip)

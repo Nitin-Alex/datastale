@@ -32,7 +32,7 @@ themselves. It recognises most files from these product families:
 | Harmonized Landsat Sentinel-2 | HLSL30, HLSS30 |
 | GLDAS | GLDAS_NOAH025_3H |
 | SMAP levels 3 and 4, radiometer and model products | SPL3SMP, SPL4SMGP |
-| ECOSTRESS version 2 and later | ECO_L2T_LSTE |
+| ECOSTRESS | ECO2LSTE, ECO_L2T_LSTE |
 | EMIT levels 1 and 2 | EMITL2ARFL |
 | ASTER level 1T | AST_L1T |
 

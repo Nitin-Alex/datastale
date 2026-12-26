@@ -55,6 +55,35 @@ IMERG_NAMES = {
     "MO": "GPM_3IMERGM",
 }
 
+# ECOSTRESS version 1 used other names than later versions do.
+ECOSTRESS_1_NAMES = {
+    "L1B_GEO": "ECO1BGEO",
+    "L1B_RAD": "ECO1BRAD",
+    "L1B_MAP_RAD": "ECO1BMAPRAD",
+    "L1B_ATT": "ECO1BATT",
+    "L2_LSTE": "ECO2LSTE",
+    "L2_CLOUD": "ECO2CLD",
+    "L3_ET_PT-JPL": "ECO3ETPTJPL",
+    "L3_ET_ALEXI": "ECO3ETALEXI",
+    "L3_ET_ALEXI_USDA": "ECO3ETALEXIU",
+    "L4_ESI_PT-JPL": "ECO4ESIPTJPL",
+    "L4_ESI_ALEXI": "ECO4ESIALEXI",
+    "L4_ESI_ALEXI_USDA": "ECO4ESIALEXIU",
+    "L4_WUE": "ECO4WUE",
+}
+
+
+def emit_name(match):
+    """Some EMIT datasets hold several kinds of file."""
+    level, kind, version = match[1].upper(), match[2].upper(), match[3]
+    kind = kind.replace("UNCERT", "")
+    if kind == "OBS":
+        kind = "RAD"
+    if kind == "MASK" and version == "001":
+        kind = "RFL"  # Masks became a dataset of their own in version 2.
+    return "EMIT" + level + kind
+
+
 # How each product family writes its file names. Each rule was checked against
 # real names from NASA's catalog. "name" and "version" say how to turn the
 # matched groups into a catalog short name and version. A version of None means
@@ -62,25 +91,25 @@ IMERG_NAMES = {
 FILE_RULES = [
     # MODIS and VIIRS: MOD13Q1.A2026321.h17v01.061.2026341091839.hdf
     (
-        r"((?:MOD|MYD|MCD|VNP|VJ1|VJ2)\w+)\.[AP]\d{7}\.(?:[^.]+\.)?(\d{3})\.(?:\d{13}(\.NRT)?|(NRT))(?=[._]|$)",
+        r"((?:MOD|MYD|MCD|VNP|VJ1|VJ2)\w+)\.[AP]\d{7}\.(?:[^.]+\.)?(\d{3})\.(?:\d{13}(\.NRT)?(?=[._]|$)|(NRT)(?=\.)|(?:hdf|h5|nc)$)",
         lambda m: m[1],
         lambda m: m[2] + ("NRT" if m[3] or m[4] else ""),
     ),
     # ICESat-2: ATL08_20260924222013_01843312_007_01.h5
     (
-        r"(?:processed_)?(ATL\d\d(?:QL)?)(?:-0[12])?_\d{14}_\d{8}_(\d{3})_\d\d(?=[._]\D|$)",
+        r"(?:processed_)?(ATL\d\d(?:QL)?)(?:-0[12])?_\d{14}_\d{8}_R?(\d{3})_\d\d(?=[._\-]\D|$)",
         lambda m: m[1],
         lambda m: m[2],
     ),
     # ATL11 names an orbit range: ATL11_000103_0333_007_06.h5
     (
-        r"(?:processed_)?(ATL11)_\d{6}_\d{4}_(\d{3})_\d\d(?=[._]\D|$)",
+        r"(?:processed_)?(ATL11)_\d{6}_\d{4}_(\d{3})_\d\d(?=[._\-]\D|$)",
         lambda m: m[1],
         lambda m: m[2],
     ),
     # ATL24 gives the version of its input first, then its own.
     (
-        r"(?:processed_)?(ATL24)_\d{14}_\d{8}_\d{3}_\d\d_(\d{3})_\d\d(?=[._]\D|$)",
+        r"(?:processed_)?(ATL24)_\d{14}_\d{8}_\d{3}_\d\d_(\d{3})_\d\d(?=[._\-]\D|$)",
         lambda m: m[1],
         lambda m: m[2],
     ),
@@ -90,27 +119,33 @@ FILE_RULES = [
         lambda m: m[1],
         lambda m: m[2],
     ),
+    # Version 1 did not say so: GEDI02_A_2019110014613_O01991_T04905_02_001_01.h5
+    (
+        r"(?:processed_)?(GEDI0[12]_[AB])_\d{13}_O\d+_T\d+_\d\d_\d{3}_\d\d(?=[._]|$)",
+        lambda m: m[1],
+        lambda m: "001",
+    ),
     # IMERG rain and snow: 3B-DAY.MS.MRG.3IMERG.20250930-S000000-E235959.V07B.nc4
     (
-        r"3B-((?:DAY|HHR)(?:-[EL])?|MO)\.MS\.MRG\.3IMERG\..*\.V(\d\d)[A-Z]?(?=\.|$)",
+        r"3B-((?:DAY|HHR)(?:-[EL])?|MO)\.MS\.MRG\.3IMERG\..*\.V(\d\d)[A-Z]?(?=[._]|$)",
         lambda m: IMERG_NAMES[m[1].upper()],
         lambda m: m[2],
     ),
     # Harmonized Landsat Sentinel-2: HLS.L30.T55KHQ.2026358T235940.v2.0.B07.tif
     (
-        r"HLS(-VI)?\.([LS]30)\.T\w{5}\.\d{7}T\d{6}\.v(\d+\.\d+)(?=\.|$)",
+        r"HLS(-VI)?\.([LS]30)\.T\w{5}\.\d{7}(?:T\d{6})?\.v(\d+\.\d+)(?=[._]|$)",
         lambda m: "HLS" + m[2] + ("_VI" if m[1] else ""),
         lambda m: m[3],
     ),
     # GLDAS: GLDAS_NOAH025_3H.A20260930.2100.021.nc4
     (
-        r"(GLDAS_\w+)\.A\d{6,8}\.(?:\d{4}\.)?0(\d)(\d)(?=\.|$)",
+        r"(GLDAS_\w+)\.A\d{6,8}\.(?:\d{4}\.)?0(\d)(\d)(?=[._]|$)",
         lambda m: m[1],
         lambda m: m[2] + "." + m[3],
     ),
     # SMAP level 4: SMAP_L4_SM_gph_20261223T223000_Vv8013_001.h5
     (
-        r"SMAP_L4_(SM_gph|SM_aup|SM_lmc|C_mdl)_\d{8}T\d{6}_Vv(\d)\d{3}_\d{3}(?=\.|$)",
+        r"SMAP_L4_(SM_gph|SM_aup|SM_lmc|C_mdl)_\d{8}T\d{6}_V[bv](\d)\d{3}_\d{3}(?=[._]|$)",
         lambda m: {
             "SM_GPH": "SPL4SMGP",
             "SM_AUP": "SPL4SMAU",
@@ -121,7 +156,7 @@ FILE_RULES = [
     ),
     # SMAP level 3 has a release number, not the version: SMAP_L3_SM_P_20261224_R19240_001.h5
     (
-        r"SMAP_L3_(SM|FT)_P(_E)?_\d{8}_[A-Z]\d{5}_\d{3}(?=\.|$)",
+        r"SMAP_L3_(SM|FT)_P(_E)?_\d{8}(?=[._]|$)",
         lambda m: "SPL3" + m[1] + "P" + (m[2] or ""),
         None,
     ),
@@ -131,10 +166,16 @@ FILE_RULES = [
         lambda m: "ECO_" + m[2],
         lambda m: m[1],
     ),
+    # ECOSTRESS version 1: ECOSTRESS_L2_LSTE_29782_005_20231007T070754_0601_01.h5
+    (
+        r"ECOSTRESS_(" + "|".join(sorted(ECOSTRESS_1_NAMES, reverse=True)) + r")_\d{5}_",
+        lambda m: ECOSTRESS_1_NAMES[m[1].upper()],
+        lambda m: "001",
+    ),
     # EMIT: EMIT_L2A_RFL_001_20260831T012520_2624301_059.nc
     (
-        r"EMIT_(L1B|L2A|L2B)_(RAD|ATT|RFL|MASK|MIN|CH4ENH|CH4PLM|CO2ENH|CO2PLM|FRCOV)(?:QC)?_(\d{3})_\d{8}T\d{6}",
-        lambda m: "EMIT" + m[1] + m[2],
+        r"EMIT_(L1B|L2A|L2B)_(RAD|OBS|ATT|RFL|RFLUNCERT|MASK|MIN|MINUNCERT|CH4ENH|CH4PLM|CO2ENH|CO2PLM|FRCOV)(?:QC)?_(\d{3})_\d{8}T\d{6}",
+        emit_name,
         lambda m: m[3],
     ),
     # ASTER level 1T: AST_L1T_00411262026230350_20261226060052.hdf

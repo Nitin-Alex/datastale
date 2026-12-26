@@ -83,6 +83,24 @@ FILE_NAMES = [
     ("EMIT_L2A_RFL_001_20260831T012520_2624301_059.nc", "EMITL2ARFL", "001"),
     ("EMIT_L2B_FRCOVQC_002_20220810T034103.tif", "EMITL2BFRCOV", "002"),
     ("AST_L1T_00411262026230350_20261226060052_VNIR_B01.tif", "AST_L1T", "004"),
+    # Names found in published scripts and notebooks, some renamed or cut to an area.
+    ("ECOSTRESS_L2_LSTE_29782_005_20231007T070754_0601_01.h5", "ECO2LSTE", "001"),
+    ("ECOSTRESS_L3_ET_PT-JPL_26313_001_20230225T154024_0601_01.h5", "ECO3ETPTJPL", "001"),
+    ("ECOSTRESS_L4_ESI_ALEXI_USDA_00437_008_20180803T221525_0502_03.mead.h5", "ECO4ESIALEXIU", "001"),
+    ("GEDI02_A_2019110014613_O01991_T04905_02_001_01.h5", "GEDI02_A", "001"),
+    ("GEDI01_B_2019108080338_O01964_T05337_02_003_01_sub.h5", "GEDI01_B", "001"),
+    ("EMIT_L2A_MASK_001_20230219T202939_2305013_002.nc", "EMITL2ARFL", "001"),
+    ("EMIT_L2A_MASK_002_20220810T034103_2222203_001.nc", "EMITL2AMASK", "002"),
+    ("EMIT_L2A_RFLUNCERT_001_20240430T101307_2412107_042.nc", "EMITL2ARFL", "001"),
+    ("EMIT_L1B_OBS_001_20240430T101307_2412107_042.nc", "EMITL1BRAD", "001"),
+    ("HLS.S30.T11TQN.2020001.v1.4.hdf", "HLSS30", "1.4"),
+    ("HLS.S30.T16TDL.2019206.v1.4_01.tif", "HLSS30", "1.4"),
+    ("3B-DAY.MS.MRG.3IMERG.20150526-S000000-E235959.V07B_TX_clip.nc4", "GPM_3IMERGDF", "07"),
+    ("GLDAS_NOAH025_M.A194801.020_Rainf.nc4", "GLDAS_NOAH025_M", "2.0"),
+    ("SMAP_L3_SM_P_E_20190723_R19240_001_HEGOUT.h5", "SPL3SMP_E", ""),
+    ("SMAP_L3_SM_P_20170902.h5", "SPL3SMP", ""),
+    ("VNP46A2.A2024142.h11v06.002.h5", "VNP46A2", "002"),
+    ("ATL08_20190928175636_00280506_R002_01_sub_344.h5", "ATL08", "002"),
 ]
 
 
@@ -100,7 +118,7 @@ class Files(unittest.TestCase):
             self.assertEqual(ds.recognise(filename), ("MOD09GA", "061NRT"))
 
     def test_other_files(self):
-        for filename in ("notes.txt", "MOD13Q1.csv", "ATL15_A1_0332_1mo_40km_006_03.nc"):
+        for filename in ("notes.txt", "MOD13Q1.csv", "MOD04_L2.A2001124.1535.hdf", "ATL15_A1_0332_1mo_40km_006_03.nc"):
             self.assertIsNone(ds.recognise(filename))
 
     def test_scan_and_report(self):

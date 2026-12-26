@@ -108,7 +108,7 @@ class Files(unittest.TestCase):
             os.mkdir(os.path.join(folder, "sub"))
             for path in (
                 FILE_NAMES[0][0], "sub/" + FILE_NAMES[0][0].replace("v01", "v02"),
-                FILE_NAMES[0][0] + ".xml", FILE_NAMES[20][0], "notes.txt", ".hidden",
+                FILE_NAMES[0][0] + ".xml", "SMAP_L3_SM_P_20261224_R19240_001.h5", "notes.txt", ".hidden",
             ):
                 open(os.path.join(folder, path), "w").close()
             counts, unknown = ds.scan_folder(folder)

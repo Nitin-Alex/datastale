@@ -167,6 +167,18 @@ class Retired(unittest.TestCase):
         r = one("06", ("06", "ACTIVE", 5, {"ShortName": "GPM_3IMERGDF"}), name="GPM_3IMERGDF")
         self.assertEqual(r["status"], ds.CURRENT)
 
+    def test_old_modis_versions(self):
+        for name, version, expected in (
+            ("MOD09GA", "005", ds.GONE), ("MYD35_L2", "5", ds.GONE),
+            ("MOD04_L2", "051", ds.GONE), ("MOD021KM", "006", ds.GONE),
+            # No NASA page found that says these were withdrawn.
+            ("MOD021KM", "004", ds.UNKNOWN), ("MOD35_L2", "006", ds.UNKNOWN),
+            ("MOD04_L2", "051NRT", ds.UNKNOWN),
+        ):
+            with self.subTest(name=name, version=version):
+                r = one(version, ("6.1", "ACTIVE", 5, {"ShortName": name}), name=name)
+                self.assertEqual((r["status"], r["newest_version"] or "6.1"), (expected, "6.1"))
+
     def test_entries_are_complete(self):
         for entry in ds.RETIRED:
             self.assertTrue(entry["names"] and entry["versions"] and entry["reason"])

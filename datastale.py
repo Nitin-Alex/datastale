@@ -190,6 +190,12 @@ FILE_RULES = [(re.compile(rule, re.I), name, version) for rule, name, version in
 # Files that come along with a data file and would be counted twice.
 SIDE_FILES = (".xml", ".met", ".md5", ".sha256", ".json", ".jpg", ".jpeg", ".png", ".dmrpp")
 
+
+def terra_and_aqua(*endings):
+    """Return the MOD (Terra) and MYD (Aqua) names for these endings."""
+    return tuple(start + ending for ending in endings for start in ("MOD", "MYD"))
+
+
 # Versions that have left the catalog, so it can no longer answer for them.
 # Add one only when a NASA page says it was withdrawn, and give that page.
 # A page of None means the dataset's own page, which the report links anyway.
@@ -214,6 +220,45 @@ RETIRED = [
         "reason": "NASA announced that version 5.1 would be decommissioned on "
         "7 January 2019. It is no longer in the catalog.",
         "page": "https://www.earthdata.nasa.gov/data/alerts-outages/modis-version-5-1-land-cover-type-data-products-decommissioned",
+    },
+    {
+        "names": terra_and_aqua(
+            "09A1", "09GA", "09GQ", "09Q1", "09CMG",
+            "11A1", "11A2", "11B1", "11C1", "11C2", "11C3", "11_L2",
+            "13A1", "13A2", "13A3", "13C1", "13C2", "13Q1",
+            "14", "14A1", "14A2",
+        )
+        + ("MCD12C1", "MCD12Q1", "MCD12Q2")
+        + ("MCD43A1", "MCD43A2", "MCD43A3", "MCD43A4")
+        + ("MCD43C1", "MCD43C2", "MCD43C3", "MCD43C4"),
+        "versions": ("005",),
+        "reason": "The archive that held it says that MODIS Version 5 data have been "
+        "decommissioned.",
+        "page": "https://lpdaac.usgs.gov/news/modis-v005-replaces-v004/",
+    },
+    {
+        "names": terra_and_aqua(
+            "021KM", "02HKM", "02QKM", "03",
+            "04_L2", "05_L2", "06_L2", "07_L2", "35_L2", "08_D3", "08_E3", "08_M3",
+        ),
+        "versions": ("005",),
+        "reason": "NASA archive staff say that MODIS Collection 5 has been decommissioned "
+        "and deleted.",
+        "page": "https://forum.earthdata.nasa.gov/viewtopic.php?p=17889",
+    },
+    {
+        "names": terra_and_aqua("04_L2", "06_L2", "08_D3", "08_E3", "08_M3"),
+        "versions": ("051",),
+        "reason": "NASA announced that Collection 5.1 atmosphere products would be "
+        "discontinued on 6 October 2016. It is no longer in the catalog.",
+        "page": "https://ladsweb.modaps.eosdis.nasa.gov/alerts-and-issues/171966",
+    },
+    {
+        "names": terra_and_aqua("021KM", "02HKM", "02QKM", "03", "09"),
+        "versions": ("006",),
+        "reason": "In July 2023 NASA announced the decommissioning and deletion of the "
+        "MODIS Collection 6.0 level 1 and land products at its LAADS archive.",
+        "page": "https://www.earthdata.nasa.gov/data/alerts-outages/decommissioning-deletion-terra-aqua-modis-c6.0-level-1-land-collections-from",
     },
 ]
 

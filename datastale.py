@@ -196,8 +196,17 @@ def terra_and_aqua(*endings):
     return tuple(start + ending for ending in endings for start in ("MOD", "MYD"))
 
 
+MODIS_LEVEL_1 = terra_and_aqua("021KM", "02HKM", "02QKM", "03")
+MODIS_ATMOSPHERE = terra_and_aqua(
+    "04_L2", "05_L2", "06_L2", "07_L2", "35_L2", "08_D3", "08_E3", "08_M3"
+)
+PRE_6_NOTICE = (
+    "https://www.earthdata.nasa.gov/data/alerts-outages/"
+    "laads-daac-plan-decommission-pre-collection-6-modis-products"
+)
+
 # Versions that have left the catalog, so it can no longer answer for them.
-# Add one only when a NASA page says it was withdrawn, and give that page.
+# Add one only when a NASA page shows that it was withdrawn, and give that page.
 # A page of None means the dataset's own page, which the report links anyway.
 RETIRED = [
     {
@@ -237,28 +246,55 @@ RETIRED = [
         "page": "https://lpdaac.usgs.gov/news/modis-v005-replaces-v004/",
     },
     {
-        "names": terra_and_aqua(
-            "021KM", "02HKM", "02QKM", "03",
-            "04_L2", "05_L2", "06_L2", "07_L2", "35_L2", "08_D3", "08_E3", "08_M3",
-        ),
+        "names": MODIS_LEVEL_1 + terra_and_aqua("09"),
+        "versions": ("005",),
+        "reason": "NASA said that this version would be decommissioned on 31 December "
+        "2017, with no access to it afterwards.",
+        "page": PRE_6_NOTICE,
+    },
+    {
+        "names": MODIS_ATMOSPHERE,
+        "versions": ("051",),
+        "reason": "NASA said that this version would be decommissioned on 31 July 2017, "
+        "with no access to it afterwards.",
+        "page": PRE_6_NOTICE,
+    },
+    {
+        "names": MODIS_ATMOSPHERE,
         "versions": ("005",),
         "reason": "NASA archive staff say that MODIS Collection 5 has been decommissioned "
         "and deleted.",
         "page": "https://forum.earthdata.nasa.gov/viewtopic.php?p=17889",
     },
     {
-        "names": terra_and_aqua("04_L2", "06_L2", "08_D3", "08_E3", "08_M3"),
-        "versions": ("051",),
-        "reason": "NASA announced that Collection 5.1 atmosphere products would be "
-        "discontinued on 6 October 2016. It is no longer in the catalog.",
-        "page": "https://ladsweb.modaps.eosdis.nasa.gov/alerts-and-issues/171966",
+        "names": MODIS_LEVEL_1 + MODIS_ATMOSPHERE,
+        "versions": ("005NRT", "051NRT"),
+        "reason": "NASA stopped making near-real-time Collection 5 on 31 March 2017 and "
+        "planned to shut down its servers soon after.",
+        "page": "https://www.earthdata.nasa.gov/data/alerts-outages/lance-modis-c5-nrt1-nrt2-production-terminated-data-available-until-2017-04-08",
     },
     {
-        "names": terra_and_aqua("021KM", "02HKM", "02QKM", "03", "09"),
+        "names": MODIS_LEVEL_1 + terra_and_aqua("09"),
         "versions": ("006",),
-        "reason": "In July 2023 NASA announced the decommissioning and deletion of the "
-        "MODIS Collection 6.0 level 1 and land products at its LAADS archive.",
+        "reason": "NASA planned to decommission and delete this version on 19 July 2023, "
+        "and marks that notice as resolved.",
         "page": "https://www.earthdata.nasa.gov/data/alerts-outages/decommissioning-deletion-terra-aqua-modis-c6.0-level-1-land-collections-from",
+    },
+    # No notice found for these. The archive that holds these datasets lists every
+    # version it offers, and these were not there on 26 December 2026.
+    {
+        "names": MODIS_LEVEL_1 + MODIS_ATMOSPHERE,
+        "versions": ("002", "003", "004"),
+        "reason": "NASA's archive for this dataset does not list this version "
+        "(checked 26 December 2026).",
+        "page": "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/",
+    },
+    {
+        "names": MODIS_ATMOSPHERE,
+        "versions": ("006",),
+        "reason": "NASA's archive for this dataset does not list it under version 6.0 "
+        "(checked 26 December 2026).",
+        "page": "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/6/",
     },
 ]
 

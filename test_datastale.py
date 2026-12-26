@@ -171,9 +171,10 @@ class Retired(unittest.TestCase):
         for name, version, expected in (
             ("MOD09GA", "005", ds.GONE), ("MYD35_L2", "5", ds.GONE),
             ("MOD04_L2", "051", ds.GONE), ("MOD021KM", "006", ds.GONE),
-            # No NASA page found that says these were withdrawn.
-            ("MOD021KM", "004", ds.UNKNOWN), ("MOD35_L2", "006", ds.UNKNOWN),
-            ("MOD04_L2", "051NRT", ds.UNKNOWN),
+            ("MOD021KM", "004", ds.GONE), ("MOD35_L2", "006", ds.GONE),
+            ("MOD04_L2", "051NRT", ds.GONE),
+            # No NASA page found that shows these were withdrawn.
+            ("MOD03", "001", ds.UNKNOWN), ("MYD14", "006NRT", ds.UNKNOWN),
         ):
             with self.subTest(name=name, version=version):
                 r = one(version, ("6.1", "ACTIVE", 5, {"ShortName": name}), name=name)
@@ -183,6 +184,10 @@ class Retired(unittest.TestCase):
         for entry in ds.RETIRED:
             self.assertTrue(entry["names"] and entry["versions"] and entry["reason"])
             self.assertTrue(entry["page"] is None or entry["page"].startswith("https://"))
+
+    def test_no_version_is_listed_twice(self):
+        seen = [(n, ds.version_key(v, n)) for e in ds.RETIRED for n in e["names"] for v in e["versions"]]
+        self.assertEqual(len(seen), len(set(seen)))
 
 
 class VersionKey(unittest.TestCase):

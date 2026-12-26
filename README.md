@@ -78,7 +78,7 @@ the changes and a link.
 | --- | --- |
 | current | The catalog offers no higher version that can be compared with yours. |
 | newer version exists | A higher-numbered version is offered. |
-| no longer offered | NASA marks your version as deprecated and lists no files for it, or a NASA page says that it was withdrawn. |
+| no longer offered | NASA marks your version as deprecated and lists no files for it, or a NASA page shows that it was withdrawn. |
 | could not tell | The dataset or version is not in the catalog, the versions cannot be put in order, or the lookup failed. The report says which. |
 
 **"Newer version exists" does not mean your data is wrong.** A higher number is

@@ -2,17 +2,45 @@
 
 Has NASA published a newer version of the data you use?
 
-Give datastale a list of NASA dataset names and versions. It looks each one up
-in NASA's public catalog and tells you whether a newer version exists, whether
-yours is still offered, and what NASA says changed.
+Point datastale at a folder of downloaded NASA files, or give it a list of
+dataset names and versions. It looks each dataset up in NASA's public catalog
+and tells you whether a newer version exists, whether yours is still offered,
+and what NASA says changed.
 
-**This is an early draft.** It checks lists of dataset names. It does not yet
-recognise downloaded files.
+**This is an early draft.**
 
 ## Use it
 
 You need Python 3.9 or later. There is nothing else to install, and you don't
 need a NASA account.
+
+### Check a folder
+
+```
+python datastale.py path/to/my/data
+```
+
+It reads the file names in the folder and its subfolders, never the files
+themselves. It recognises most files from these product families:
+
+| Family | Example datasets |
+| --- | --- |
+| MODIS and VIIRS land, snow and atmosphere | MOD13Q1, MCD43A4, VNP46A2 |
+| ICESat-2 | ATL03, ATL06, ATL08 |
+| GEDI levels 1 and 2 | GEDI02_A |
+| GPM IMERG precipitation | GPM_3IMERGDF, GPM_3IMERGHH |
+| Harmonized Landsat Sentinel-2 | HLSL30, HLSS30 |
+| GLDAS | GLDAS_NOAH025_3H |
+| SMAP levels 3 and 4, radiometer and model products | SPL3SMP, SPL4SMGP |
+| ECOSTRESS version 2 and later | ECO_L2T_LSTE |
+| EMIT levels 1 and 2 | EMITL2ARFL |
+| ASTER level 1T | AST_L1T |
+
+Files that it does not recognise are counted and listed as such. SMAP level 3
+file names do not show the version, so for those it can only tell you which
+versions are offered.
+
+### Check a list
 
 Write a list with one dataset per line:
 
@@ -42,7 +70,7 @@ the changes and a link.
 - `--format json` prints a machine-readable report.
 - `--strict` exits with code 1 if anything is newer or no longer offered, which
   is useful in a scheduled job. Code 2 always means that a lookup failed or the
-  list could not be read.
+  input could not be read.
 
 ## What the results mean
 
@@ -50,7 +78,7 @@ the changes and a link.
 | --- | --- |
 | current | The catalog offers no higher version that can be compared with yours. |
 | newer version exists | A higher-numbered version is offered. |
-| no longer offered | NASA marks your version as deprecated and lists no files for it. |
+| no longer offered | NASA marks your version as deprecated and lists no files for it, or a NASA page says that it was withdrawn. |
 | could not tell | The dataset or version is not in the catalog, the versions cannot be put in order, or the lookup failed. The report says which. |
 
 **"Newer version exists" does not mean your data is wrong.** A higher number is
@@ -62,12 +90,15 @@ that NASA keeps side by side. Read NASA's description before you switch.
 - NASA data only, and only what is in its Common Metadata Repository.
 - It compares version numbers. It cannot see files that were replaced without a
   new version number.
+- Some old versions have left the catalog completely. datastale knows a few of
+  them from NASA's own pages (`RETIRED` in `datastale.py`). For the rest it says
+  "could not tell" and lists the versions on offer.
 - Near-real-time versions are compared only with each other.
 
 ## Privacy
 
 datastale sends dataset names to `cmr.earthdata.nasa.gov` and nothing else. It
-only reads your list and never changes your files.
+does not send your file names, and it never opens or changes your data files.
 
 ## How this was made
 

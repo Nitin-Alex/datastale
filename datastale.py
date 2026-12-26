@@ -1,16 +1,19 @@
 """datastale: has NASA published a newer version of the datasets you use?
 
-Give it a list of dataset short names and versions. It looks each one up in
-NASA's public catalog (the Common Metadata Repository, or CMR) and reports
-whether a higher-numbered version exists and whether yours is still offered.
+Give it a list of dataset short names and versions, or a folder of downloaded
+files. It looks each dataset up in NASA's public catalog (the Common Metadata
+Repository, or CMR) and reports whether a higher-numbered version exists and
+whether yours is still offered.
 
-It only reads. It sends dataset names to NASA and nothing else.
+It only reads. It never opens your data files, only looks at their names, and
+it sends dataset names to NASA and nothing else.
 """
 
 import argparse
 import csv
 import datetime
 import json
+import os
 import re
 import sys
 import time
@@ -36,9 +39,142 @@ CAUTION = (
 NOT_READY = {"PLANNED", "PREPRINT", "INREVIEW"}
 
 # MODIS writes version 6.1 as "061" or "61", next to plain "7" for version 7.
-# SAGE III on the space station (names starting g3b) does the same: 5.3 is "53".
-POINTLESS_NAME = re.compile(r"(MOD|MYD|MCD|MO\d|MY\d|g3b)", re.I)
-POINTLESS_VERSION = re.compile(r"0?([4-9])([1-9])")
+# So do VIIRS level 1, SAGE III on the space station (g3b), ASTER and WELD (GWELD).
+POINTLESS_NAME = re.compile(
+    r"(MOD|MYD|MCD|MO\d|MY\d|VNP0[23]|VJ\d0[23]|g3b|AST_|AG5KMMOH|GWELD)", re.I
+)
+POINTLESS_VERSION = re.compile(r"0?([1-9])([1-9])")
+
+IMERG_NAMES = {
+    "DAY": "GPM_3IMERGDF",
+    "DAY-E": "GPM_3IMERGDE",
+    "DAY-L": "GPM_3IMERGDL",
+    "HHR": "GPM_3IMERGHH",
+    "HHR-E": "GPM_3IMERGHHE",
+    "HHR-L": "GPM_3IMERGHHL",
+    "MO": "GPM_3IMERGM",
+}
+
+# How each product family writes its file names. Each rule was checked against
+# real names from NASA's catalog. "name" and "version" say how to turn the
+# matched groups into a catalog short name and version. A version of None means
+# that the file names do not show it.
+FILE_RULES = [
+    # MODIS and VIIRS: MOD13Q1.A2026321.h17v01.061.2026341091839.hdf
+    (
+        r"((?:MOD|MYD|MCD|VNP|VJ1|VJ2)\w+)\.[AP]\d{7}\.(?:[^.]+\.)?(\d{3})\.(?:\d{13}(\.NRT)?|(NRT))(?=[._]|$)",
+        lambda m: m[1],
+        lambda m: m[2] + ("NRT" if m[3] or m[4] else ""),
+    ),
+    # ICESat-2: ATL08_20260924222013_01843312_007_01.h5
+    (
+        r"(?:processed_)?(ATL\d\d(?:QL)?)(?:-0[12])?_\d{14}_\d{8}_(\d{3})_\d\d(?=[._]\D|$)",
+        lambda m: m[1],
+        lambda m: m[2],
+    ),
+    # ATL11 names an orbit range: ATL11_000103_0333_007_06.h5
+    (
+        r"(?:processed_)?(ATL11)_\d{6}_\d{4}_(\d{3})_\d\d(?=[._]\D|$)",
+        lambda m: m[1],
+        lambda m: m[2],
+    ),
+    # ATL24 gives the version of its input first, then its own.
+    (
+        r"(?:processed_)?(ATL24)_\d{14}_\d{8}_\d{3}_\d\d_(\d{3})_\d\d(?=[._]\D|$)",
+        lambda m: m[1],
+        lambda m: m[2],
+    ),
+    # GEDI levels 1 and 2: GEDI02_A_2025190223019_O37238_01_T09057_02_004_02_V002.h5
+    (
+        r"(?:processed_)?(GEDI0[12]_[AB])_\d{13}_O\d+_.*_V(\d{3})(?=[._]|$)",
+        lambda m: m[1],
+        lambda m: m[2],
+    ),
+    # IMERG rain and snow: 3B-DAY.MS.MRG.3IMERG.20250930-S000000-E235959.V07B.nc4
+    (
+        r"3B-((?:DAY|HHR)(?:-[EL])?|MO)\.MS\.MRG\.3IMERG\..*\.V(\d\d)[A-Z]?(?=\.|$)",
+        lambda m: IMERG_NAMES[m[1].upper()],
+        lambda m: m[2],
+    ),
+    # Harmonized Landsat Sentinel-2: HLS.L30.T55KHQ.2026358T235940.v2.0.B07.tif
+    (
+        r"HLS(-VI)?\.([LS]30)\.T\w{5}\.\d{7}T\d{6}\.v(\d+\.\d+)(?=\.|$)",
+        lambda m: "HLS" + m[2] + ("_VI" if m[1] else ""),
+        lambda m: m[3],
+    ),
+    # GLDAS: GLDAS_NOAH025_3H.A20260930.2100.021.nc4
+    (
+        r"(GLDAS_\w+)\.A\d{6,8}\.(?:\d{4}\.)?0(\d)(\d)(?=\.|$)",
+        lambda m: m[1],
+        lambda m: m[2] + "." + m[3],
+    ),
+    # SMAP level 4: SMAP_L4_SM_gph_20261223T223000_Vv8013_001.h5
+    (
+        r"SMAP_L4_(SM_gph|SM_aup|SM_lmc|C_mdl)_\d{8}T\d{6}_Vv(\d)\d{3}_\d{3}(?=\.|$)",
+        lambda m: {
+            "SM_GPH": "SPL4SMGP",
+            "SM_AUP": "SPL4SMAU",
+            "SM_LMC": "SPL4SMLM",
+            "C_MDL": "SPL4CMDL",
+        }[m[1].upper()],
+        lambda m: m[2],
+    ),
+    # SMAP level 3 has a release number, not the version: SMAP_L3_SM_P_20261224_R19240_001.h5
+    (
+        r"SMAP_L3_(SM|FT)_P(_E)?_\d{8}_[A-Z]\d{5}_\d{3}(?=\.|$)",
+        lambda m: "SPL3" + m[1] + "P" + (m[2] or ""),
+        None,
+    ),
+    # ECOSTRESS: ECOv002_L2T_LSTE_47981_015_24MZV_20261221T143729_0713_01_LST.tif
+    (
+        r"ECOv(\d{3})_(L\d[A-Z]*_[A-Z]+(?:_ALEXI)?)_\d*[A-Z]*_.*\d{8}",
+        lambda m: "ECO_" + m[2],
+        lambda m: m[1],
+    ),
+    # EMIT: EMIT_L2A_RFL_001_20260831T012520_2624301_059.nc
+    (
+        r"EMIT_(L1B|L2A|L2B)_(RAD|ATT|RFL|MASK|MIN|CH4ENH|CH4PLM|CO2ENH|CO2PLM|FRCOV)(?:QC)?_(\d{3})_\d{8}T\d{6}",
+        lambda m: "EMIT" + m[1] + m[2],
+        lambda m: m[3],
+    ),
+    # ASTER level 1T: AST_L1T_00411262026230350_20261226060052.hdf
+    (
+        r"(AST_L1T)_(\d{3})\d{14}_\d{14}(?=[._]|$)",
+        lambda m: m[1],
+        lambda m: m[2],
+    ),
+]
+FILE_RULES = [(re.compile(rule, re.I), name, version) for rule, name, version in FILE_RULES]
+
+# Files that come along with a data file and would be counted twice.
+SIDE_FILES = (".xml", ".met", ".md5", ".sha256", ".json", ".jpg", ".jpeg", ".png", ".dmrpp")
+
+# Versions that have left the catalog, so it can no longer answer for them.
+# Add one only when a NASA page says it was withdrawn, and give that page.
+# A page of None means the dataset's own page, which the report links anyway.
+RETIRED = [
+    {
+        "names": tuple(IMERG_NAMES.values()),
+        "versions": ("03", "04", "05", "06"),
+        "reason": "NASA says that Version 07 supersedes the older versions of this "
+        "dataset, which will no longer be available.",
+        "page": None,
+    },
+    {
+        "names": ("VNP46A1", "VNP46A2", "VNP46A3", "VNP46A4"),
+        "versions": ("001",),
+        "reason": "NASA said that version 1 would stay in its archive until "
+        "30 September 2025. It is no longer in the catalog.",
+        "page": "https://www.earthdata.nasa.gov/data/alerts-outages/production-snpp-viirs-v1.0-black-marble-products-stop-after-january-31-2025",
+    },
+    {
+        "names": ("MCD12Q1", "MCD12C1"),
+        "versions": ("051",),
+        "reason": "NASA announced that version 5.1 would be decommissioned on "
+        "7 January 2019. It is no longer in the catalog.",
+        "page": "https://www.earthdata.nasa.gov/data/alerts-outages/modis-version-5-1-land-cover-type-data-products-decommissioned",
+    },
+]
 
 
 class CatalogError(Exception):
@@ -72,6 +208,44 @@ def parse_list(lines):
         if name:
             entries.append((name, version))
     return entries
+
+
+# --- Reading a folder -------------------------------------------------------
+
+
+def recognise(filename):
+    """Return (short name, version) for a file name, or None.
+
+    The version is "" for products whose file names do not show it.
+    """
+    for rule, name, version in FILE_RULES:
+        match = rule.match(filename)
+        if match:
+            return name(match).upper(), version(match).upper() if version else ""
+    return None
+
+
+def scan_folder(folder):
+    """Count the files of each dataset version in a folder and its subfolders.
+
+    Returns ({(name, version): count}, [names that were not recognised]).
+    """
+
+    def stop(error):
+        raise error
+
+    counts, unknown = {}, []
+    for _, subfolders, files in os.walk(folder, onerror=stop):
+        subfolders.sort()
+        for filename in sorted(files):
+            if filename.startswith(".") or filename.lower().endswith(SIDE_FILES):
+                continue
+            found = recognise(filename)
+            if found:
+                counts[found] = counts.get(found, 0) + 1
+            else:
+                unknown.append(filename)
+    return counts, unknown
 
 
 # --- Comparing versions -----------------------------------------------------
@@ -198,6 +372,26 @@ def look_up(name, fetch=fetch_json):
 # --- Deciding ---------------------------------------------------------------
 
 
+def find_retired(name, version):
+    """Return the RETIRED entry for a dataset version, or None."""
+    wanted = version_key(version, name)
+    for entry in RETIRED:
+        if name.upper() in entry["names"] and any(
+            wanted == version_key(v, name) for v in entry["versions"]
+        ):
+            return entry
+    return None
+
+
+def find_highest(records, name, letters=None):
+    """Return the highest of these versions if they can all be put in order."""
+    keyed = [(version_key(r["version"], name), r) for r in records]
+    kinds = {key[0] if key else None for key, _ in keyed}
+    if len(kinds) != 1 or None in kinds or (letters and kinds != {letters}):
+        return None
+    return max(keyed, key=lambda pair: pair[0][1])[1]
+
+
 def judge(name, version, records):
     """Compare one dataset and version with what the catalog lists."""
     result = {
@@ -225,6 +419,12 @@ def judge(name, version, records):
 
     if not version:
         notes.append("No version was given. Versions offered: {}.".format(listed))
+        newest = find_highest(
+            [r for r in available if not is_near_real_time(r["version"])], name
+        )
+        if newest:
+            result["newest_version"] = newest["version"]
+            result["link"] = newest["link"]
         return result
 
     wanted = version_key(version, name)
@@ -232,10 +432,26 @@ def judge(name, version, records):
         (r for r in records if r["version"].lower() == version.lower()), None
     ) or next((r for r in records if wanted and key(r) == wanted), None)
     if mine is None:
-        notes.append(
-            "The catalog does not list this version. It may have been removed, "
-            "or the version may be mistyped. Versions offered: {}.".format(listed)
-        )
+        entry = find_retired(name, version)
+        if entry:
+            result["status"] = GONE
+            notes.append(entry["reason"])
+            if entry["page"]:
+                notes.append("Source: " + entry["page"])
+        else:
+            notes.append(
+                "Version {} is not in NASA's catalog, so it may have been removed or "
+                "mistyped. Versions offered: {}.".format(version, listed)
+            )
+        same_kind = [
+            r for r in available if is_near_real_time(r["version"]) == is_near_real_time(version)
+        ]
+        newest = find_highest(same_kind, name, wanted and wanted[0])
+        if newest:
+            result["newest_version"] = newest["version"]
+            result["link"] = newest["link"]
+            if entry:
+                result["what_changed"] = newest["changes"]
         return result
 
     wanted = key(mine)
@@ -332,18 +548,23 @@ def shorten(text, limit=300):
 
 def as_table(results):
     rows = [("DATASET", "YOURS", "NEWEST", "RESULT")] + [
-        (r["name"], r["version"] or "-", r["newest_version"] or "-", r["status"])
+        (r["name"], r["version"] or "?", r["newest_version"] or "-", r["status"])
         for r in results
     ]
-    widths = [max(len(row[i]) for row in rows) for i in range(3)]
+    if any("files" in r for r in results):
+        counts = ["FILES"] + [str(r["files"]) for r in results]
+        rows = [row[:2] + (count,) + row[2:] for row, count in zip(rows, counts)]
+    last = len(rows[0]) - 1
+    widths = [max(len(row[i]) for row in rows) for i in range(last)]
     lines = [
-        "  ".join([cell.ljust(w) for cell, w in zip(row, widths)] + [row[3]])
+        "  ".join([cell.ljust(w) for cell, w in zip(row, widths)] + [row[last]])
         for row in rows
     ]
     for r in results:
         if r["status"] == CURRENT and not r["notes"]:
             continue
-        lines += ["", "{} {}: {}".format(r["name"], r["version"], r["status"]).replace(" :", ":")]
+        title = " ".join(part for part in (r["name"], r["version"]) if part)
+        lines += ["", "{}: {}".format(title, r["status"])]
         lines += ["  " + shorten(note) for note in r["notes"]]
         if r["what_changed"]:
             lines.append(
@@ -356,7 +577,7 @@ def as_table(results):
     return "\n".join(lines)
 
 
-def as_json(results):
+def as_json(results, unknown=None):
     now = datetime.datetime.now(datetime.timezone.utc)
     report = {
         "tool": "datastale",
@@ -365,6 +586,8 @@ def as_json(results):
         "source": CMR,
         "results": results,
     }
+    if unknown is not None:
+        report["files_not_recognised"] = unknown
     return json.dumps(report, indent=2, ensure_ascii=False)
 
 
@@ -373,9 +596,13 @@ def main(argv=None):
         prog="datastale",
         description="Check whether NASA has published newer versions of your datasets.",
         epilog="Exit codes: 0 finished; 1 with --strict, something is newer or no "
-        "longer offered; 2 a lookup failed or the list could not be read.",
+        "longer offered; 2 a lookup failed or the input could not be read.",
     )
-    parser.add_argument("list", help='file with one "name,version" per line, or - for standard input')
+    parser.add_argument(
+        "path",
+        help='list with one "name,version" per line, a folder of downloaded files, '
+        "or - to read a list from standard input",
+    )
     parser.add_argument("--format", choices=("table", "json"), default="table")
     parser.add_argument(
         "--strict", action="store_true", help="exit with code 1 if anything needs attention"
@@ -383,21 +610,42 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
 
+    counts, unknown = None, None
     try:
-        if args.list == "-":
+        if args.path == "-":
             entries = parse_list(sys.stdin)
+        elif os.path.isdir(args.path):
+            counts, unknown = scan_folder(args.path)
+            entries = sorted(counts)
         else:
-            with open(args.list, encoding="utf-8") as handle:
+            with open(args.path, encoding="utf-8") as handle:
                 entries = parse_list(handle)
     except (OSError, ValueError, csv.Error) as error:
-        print("datastale: cannot read the list: {}".format(error), file=sys.stderr)
+        print("datastale: cannot read {}: {}".format(args.path, error), file=sys.stderr)
         return 2
     if not entries:
-        print("datastale: the list has no datasets in it", file=sys.stderr)
+        problem = "the list has no datasets in it"
+        if counts is not None:
+            problem = "no file names were recognised in this folder"
+        print("datastale: " + problem, file=sys.stderr)
         return 2
 
     results = check(entries)
-    print(as_json(results) if args.format == "json" else as_table(results))
+    if counts is not None:
+        for entry, result in zip(entries, results):
+            result["files"] = counts[entry]
+            if not entry[1] and not result["lookup_failed"]:
+                result["notes"] = [
+                    note.replace("No version was given.", "These file names do not show the version.")
+                    for note in result["notes"]
+                ]
+    if args.format == "json":
+        print(as_json(results, unknown))
+    else:
+        print(as_table(results))
+        if unknown:
+            print("\nNot recognised: {} file(s), such as {}".format(
+                len(unknown), clean(", ".join(unknown[:3]))))
     if any(r["lookup_failed"] for r in results):
         return 2
     if args.strict and any(r["status"] in (NEWER, GONE) for r in results):

@@ -1,0 +1,112 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        python: ["3.11", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest -v
+
+  # Follows the README's "Set up" section on a machine without the repository.
+  # It downloads the published ZIP file, so it tests what is on main, and it
+  # looks datasets up in NASA's live catalog. Dragging a folder onto the
+  # terminal cannot be tested here; the location it would fill in is typed.
+  setup-windows:
+    name: README steps (Windows)
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: 1. Check the Python version
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          py --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: 2. Download and unpack the ZIP file
+        run: |
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\My Downloads" | Out-Null
+          cd "$env:RUNNER_TEMP\My Downloads"
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest -UseBasicParsing "https://github.com/$env:GITHUB_REPOSITORY/archive/refs/heads/main.zip" -OutFile datastale-main.zip
+          # Like "Extract All", this makes a folder named after the ZIP file.
+          Expand-Archive datastale-main.zip
+          if (-not (Test-Path datastale-main\datastale-main\datastale.py)) { exit 1 }
+      - name: 3. Go to the folder and run both checks
+        run: |
+          cd "$env:RUNNER_TEMP\My Downloads\datastale-main\datastale-main"
+          "short_name,version", "MOD13Q1,006", "GEDI02_A,002", "SPL3SMP,009" | Set-Content -Encoding UTF8 mylist.csv
+          New-Item -ItemType Directory "my data" | Out-Null
+          New-Item "my data\MOD13Q1.A2020001.h08v05.006.2020018001022.hdf" | Out-Null
+          foreach ($command in "python", "py") {
+            Write-Output "== $command"
+            & $command datastale.py mylist.csv | Tee-Object -Variable list
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            if (-not ($list -match "^MOD13Q1 +006 ")) { exit 1 }
+            & $command datastale.py "my data" | Tee-Object -Variable folder
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            if (-not ($folder -match "^MOD13Q1 +006 +1 ")) { exit 1 }
+          }
+
+  setup-mac-linux:
+    name: README steps (${{ matrix.os }})
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: 1. Check the Python version
+        run: |
+          python --version
+          python3 --version
+      - name: 2. Download and unpack the ZIP file
+        run: |
+          mkdir "$RUNNER_TEMP/My Downloads"
+          cd "$RUNNER_TEMP/My Downloads"
+          curl -fsSL -o datastale-main.zip "https://github.com/$GITHUB_REPOSITORY/archive/refs/heads/main.zip"
+          unzip -q datastale-main.zip
+          test -f datastale-main/datastale.py
+      - name: 3. Go to the folder and run both checks
+        run: |
+          cd "$RUNNER_TEMP/My Downloads/datastale-main"
+          printf 'short_name,version\nMOD13Q1,006\nGEDI02_A,002\nSPL3SMP,009\n' > mylist.csv
+          mkdir "my data"
+          touch "my data/MOD13Q1.A2020001.h08v05.006.2020018001022.hdf"
+          for command in python python3; do
+            echo "== $command"
+            "$command" datastale.py mylist.csv | tee list.txt
+            grep -Eq '^MOD13Q1 +006 ' list.txt
+            "$command" datastale.py "my data" | tee folder.txt
+            grep -Eq '^MOD13Q1 +006 +1 ' folder.txt
+          done

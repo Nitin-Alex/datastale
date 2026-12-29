@@ -18,14 +18,43 @@ and what NASA says changed.
 You need Python 3.11 or later. There is nothing else to install, and you don't
 need a NASA account.
 
+### Set up
+
+**1. Check your Python version.** Open a terminal (Terminal on a Mac or Linux,
+Terminal or PowerShell on Windows) and run:
+
+```
+python --version
+```
+
+If that isn't found or shows a version below 3.11, try `python3 --version`, or
+`py --version` on Windows. Use whichever one shows 3.11 or later in place of
+`python` in every command below. If none does, install Python from
+[python.org](https://www.python.org/downloads/), open a new terminal and check
+again.
+
+**2. Download datastale.**
 [Download the ZIP file](https://github.com/Nitin-Alex/datastale/archive/refs/heads/main.zip)
-and unpack it, or run:
+and unpack it, which gives you a folder called `datastale-main`. Or, if you use
+git, run this to get a folder called `datastale`:
 
 ```
 git clone https://github.com/Nitin-Alex/datastale.git
 ```
 
-Then run the commands below from inside that folder.
+**3. Go to that folder in the terminal.** Type `cd` and a space, drag the folder
+onto the terminal window to fill in its location, and press Enter. It looks
+something like this:
+
+```
+cd Downloads/datastale-main
+```
+
+Choose the folder that has `datastale.py` directly inside it. On Windows,
+unpacking can put one `datastale-main` folder inside another, and you need the
+inner one.
+
+Run the commands below from there.
 
 ### Check a folder
 

@@ -18,6 +18,10 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
         python: ["3.11", "3.15"]
+        # GitHub is often short of Mac machines, so Macs run one version only.
+        exclude:
+          - os: macos-latest
+            python: "3.11"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

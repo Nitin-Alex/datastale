@@ -1,7 +1,5 @@
 name: Check
 
-# GitHub is often short of Mac machines, which marks good runs as failed. So the
-# Mac jobs run only when someone starts this workflow by hand on the Actions page.
 on:
   push:
     branches: [main]
@@ -18,9 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["windows-latest", "macos-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
+        os: [windows-latest, macos-latest, ubuntu-latest]
         python: ["3.11", "3.15"]
-        # One Python version is enough on the scarce Mac machines.
+        # GitHub is often short of Mac machines, so Macs run one version only.
         exclude:
           - os: macos-latest
             python: "3.11"
@@ -84,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest", "ubuntu-latest"]' || '["ubuntu-latest"]') }}
+        os: [macos-latest, ubuntu-latest]
     defaults:
       run:
         shell: bash
